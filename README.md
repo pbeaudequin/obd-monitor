@@ -44,6 +44,25 @@ Do not operate the tool while driving. Some diagnostic ports stay powered when p
 
 A VIN alone does not count as ECU identification. `NO DATA`, a timeout or an ambiguous multi-ECU response is not proof of a fault. Look at the command that failed. If `check` succeeds but `identify` fails, verify ignition state, protocol and adapter formatting. This is not a manufacturer diagnostic suite or a general vehicle health check.
 
+## Experimental PSA snapshot (SID807 BR2 only)
+
+Use `swift run obd-monitor psa --confirm-sid807-br2` **only while parked**, with the parking brake applied, after independently verifying the exact engine ECU (e.g. diagnostic report or ECU label). The flag is your confirmation, not auto-detection. The engine code, CAN protocol and a successful `identify` alone do not prove this variant. Never run alongside a trip recorder. This command has been tested with synthetic data only.
+
+The tool checks CAN 11/500 and requires a valid zero speed reading before switching the adapter to physical addressing (request `6A8`, reply `688`, custom ISO-TP flow control). It takes **one snapshot**, without opening an extended session, trying other addresses, changing ECU settings or clearing faults. It issues `ATD` to restore adapter defaults before the checks and after custom routing, not to preserve custom settings. If interrupted or disconnected, power-cycle the adapter before reuse.
+
+| Read | Candidate signals |
+| --- | --- |
+| `21 C7` | Battery charge target, state of charge, alternator, Stop & Start state |
+| `21 C9` | Fuel rail target and measurement, four injector correction factors and injection times |
+| `21 CA` | Boost and EGR targets and feedback, air flow |
+| `21 CB` | Soot, ash, differential pressure, additive volume, regeneration flags and distances |
+| `21 CC` | Battery voltage, pedals, starter and oil switch |
+| `21 CD` | Coolant, fans, A/C pressure, oil temperature, pressure status and level signal |
+
+A block must have the matching `61` response, local identifier and exact record length. Unsupported or malformed blocks are reported separately, not filled with zeroes. A transport failure ends collection. JSON keeps the raw frame and numeric `signals` for each successful block; CSV adds `signal,unite,etat` when signals are available, with one row per field. Fields in a block share a timestamp; blocks are read sequentially. Unknown state codes retain their number without a label. Missing units are intentional. The community definitions may contain incorrect scaling or undocumented sentinel values: compare with known OBD readings and a workshop diagnostic before interpreting results.
+
+Source: [PSA-RE, HDI_SID807_BR2](https://github.com/prototux/PSA-RE/tree/b4f092cdd1f8001bb20d1d11861ddaf6c6c76ef2/diag/AEE2004.ev/CMM/HDI_SID807_BR2), `ecu.yml` and the six `lids/*.yml` records. The adapted table in `SID807Records.swift` is covered by [Apache 2.0](LICENSE-PSA-RE). Adapter commands: [ELM327 datasheet, CAN flow control](https://elmelectronics.com/wp-content/uploads/2020/05/ELM327DSL.pdf).
+
 ## Output and privacy
 
 When readings are available, the tool prints the session directory under `~/Library/Application Support/obd-monitor/`. Each run gets a separate directory. `releves.csv` summarizes timestamped readings and errors. `releves.json` also includes the raw replies, except the VIN request (`0902`), whose raw reply is omitted even on a decoding error.

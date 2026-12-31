@@ -11,7 +11,7 @@ final class SessionTests: XCTestCase {
 
     func testCheckDoesNotContactVehicle() throws {
         var session = Session()
-        try session.run(identify: false) { command in
+        try session.run(.check) { command in
             XCTAssertTrue(["ATI", "ATRV"].contains(command.rawValue))
             return try XCTUnwrap(replies[command.rawValue])
         }
@@ -22,7 +22,7 @@ final class SessionTests: XCTestCase {
         var session = Session()
         let frames = replies.merging(["0900": "49 00 44 00 00 00\r>", "0902": vin,
                                        "0906": "4906020000ABCD12345678\r>"]) { a, _ in a }
-        try session.run(identify: true) { try XCTUnwrap(frames[$0.rawValue]) }
+        try session.run(.identify) { try XCTUnwrap(frames[$0.rawValue]) }
         XCTAssertEqual(session.readings.last?.value, "0000ABCD ; 12345678")
         XCTAssertEqual(session.readings.first { $0.command == "0100" }?.value, "80180001")
         let dir = try session.export(in: FileManager.default.temporaryDirectory)
@@ -42,8 +42,15 @@ final class SessionTests: XCTestCase {
     }
 
     func testPaddedIdentifiers() throws {
-        XCTAssertEqual(try Query.calibration.decode("013\r0: 49 04 01 43 41 4C\r1: 31 00 00 00 00 00 00\r2: 00 00 00 00 00 00\r>"), "CAL1")
-        XCTAssertEqual(try Query.ecu.decode("49 0A 01 45 43 4D 2D 44 56 36 43 " + String(repeating: "20 ", count: 12) + "\r>"), "ECM-DV6C")
+        XCTAssertEqual(try Query.calibration.decode("013\r0: 49 04 01 43 41 4C\r1: 31 00 00 00 00 00 00\r2: 00 00 00 00 00 00\r>").summary, "CAL1")
+        XCTAssertEqual(try Query.ecu.decode("49 0A 01 45 43 4D 2D 44 56 36 43 " + String(repeating: "20 ", count: 12) + "\r>").summary, "ECM-DV6C")
+    }
+
+    func testCANPaddingIsNotPartOfCalibrationIdentifier() throws {
+        let reply = "0904\r013 \r0: 49 04 01 43 41 4C \r1: 30 31 32 33 34 35 36 \r2: 00 00 00 00 00 00 "
+        XCTAssertEqual(try Query.calibration.decode(reply + "FF \r\r>").summary, "CAL0123456")
+        XCTAssertThrowsError(try Query.calibration.decode(reply + "AB \r\r>"))
+        XCTAssertThrowsError(try Query.calibration.decode(reply + "FF FF \r\r>"))
     }
 
     func testRejectsIncompleteInterleavedAndNegativeReplies() {
@@ -60,7 +67,7 @@ final class SessionTests: XCTestCase {
     func testDisconnectStopsFurtherRequests() {
         var session = Session()
         var sent = [String]()
-        XCTAssertThrowsError(try session.run(identify: true) { q in
+        XCTAssertThrowsError(try session.run(.identify) { q in
             sent.append(q.rawValue)
             if q == .engine { throw DiagnosticError("Délai dépassé") }
             return try XCTUnwrap(replies[q.rawValue])
@@ -71,7 +78,7 @@ final class SessionTests: XCTestCase {
 
     func testNoDataIsNotAValidIdentification() {
         var session = Session()
-        XCTAssertThrowsError(try session.run(identify: true) { q in
+        XCTAssertThrowsError(try session.run(.identify) { q in
             if q == .supported { return "490000400000>" }
             if q == .ecu { return "NO DATA\r>" }
             return try XCTUnwrap(replies[q.rawValue])
