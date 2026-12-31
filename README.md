@@ -52,6 +52,13 @@ Exports stay on the Mac. **Keep them private:** other replies, calibration detai
 
 Exit codes: `0` success, `1` failed or partial session, `64` invalid arguments. A partial session can still produce useful files. The offline tests use synthetic replies and never require a Bluetooth connection.
 
+## Road sample
+
+[Citroën C4 with Stop & Start](samples/c4-stop-start.csv) contains 3,062 readings from a separate read-only road test, not the output of `check` or `identify`. `elapsed_ms` is the time since the first reading, including the initial idle. No wall-clock timestamps, vehicle identifiers or coordinates are included.
+
+Each row represents one reading. Signals in a `cycle` were sampled sequentially, not simultaneously. Slower signals are absent from some cycles; the last cycle is partial. `map_abs` is absolute intake pressure. `ATRV` measures voltage at the adapter and `0142` reports ECU voltage.
+
+Stop & Start activation was confirmed during the drive. Zero RPM in cycles 342–354, 403–404 and 466–468 is consistent with automatic stops. The sample does not include a dedicated Stop & Start status signal.
 ## License
 
 [MIT](LICENSE)
